@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1030114114341",
+    "project_id": "acme-expense-tracker",
+    "storage_bucket": "acme-expense-tracker.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1030114114341:android:026b725b7e2b01a415f8cc",
+        "android_client_info": {
+          "package_name": "com.example.outstation_expense"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDfL4lZgMkLNs7x5_e6HEEvF0GlrK17Vp8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
