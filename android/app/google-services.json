@@ -1,6 +1,7 @@
 {
   "project_info": {
     "project_number": "1030114114341",
+    "firebase_url": "https://acme-expense-tracker-default-rtdb.firebaseio.com",
     "project_id": "acme-expense-tracker",
     "storage_bucket": "acme-expense-tracker.firebasestorage.app"
   },

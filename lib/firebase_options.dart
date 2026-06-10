@@ -25,10 +25,7 @@ class DefaultFirebaseOptions {
       case TargetPlatform.iOS:
         return ios;
       case TargetPlatform.macOS:
-        throw UnsupportedError(
-          'DefaultFirebaseOptions have not been configured for macos - '
-          'you can reconfigure this by running the FlutterFire CLI again.',
-        );
+        return macos;
       case TargetPlatform.windows:
         return windows;
       case TargetPlatform.linux:
@@ -49,8 +46,8 @@ class DefaultFirebaseOptions {
     messagingSenderId: '1030114114341',
     projectId: 'acme-expense-tracker',
     authDomain: 'acme-expense-tracker.firebaseapp.com',
+    databaseURL: 'https://acme-expense-tracker-default-rtdb.firebaseio.com',
     storageBucket: 'acme-expense-tracker.firebasestorage.app',
-    databaseURL: "https://acme-expense-tracker-default-rtdb.firebaseio.com",
   );
 
   static const FirebaseOptions android = FirebaseOptions(
@@ -58,8 +55,8 @@ class DefaultFirebaseOptions {
     appId: '1:1030114114341:android:026b725b7e2b01a415f8cc',
     messagingSenderId: '1030114114341',
     projectId: 'acme-expense-tracker',
+    databaseURL: 'https://acme-expense-tracker-default-rtdb.firebaseio.com',
     storageBucket: 'acme-expense-tracker.firebasestorage.app',
-    databaseURL: "https://acme-expense-tracker-default-rtdb.firebaseio.com",
   );
 
   static const FirebaseOptions ios = FirebaseOptions(
@@ -67,9 +64,9 @@ class DefaultFirebaseOptions {
     appId: '1:1030114114341:ios:8324453545706f2a15f8cc',
     messagingSenderId: '1030114114341',
     projectId: 'acme-expense-tracker',
+    databaseURL: 'https://acme-expense-tracker-default-rtdb.firebaseio.com',
     storageBucket: 'acme-expense-tracker.firebasestorage.app',
     iosBundleId: 'com.example.outstationExpense',
-    databaseURL: "https://acme-expense-tracker-default-rtdb.firebaseio.com",
   );
 
   static const FirebaseOptions windows = FirebaseOptions(
@@ -78,7 +75,18 @@ class DefaultFirebaseOptions {
     messagingSenderId: '1030114114341',
     projectId: 'acme-expense-tracker',
     authDomain: 'acme-expense-tracker.firebaseapp.com',
+    databaseURL: 'https://acme-expense-tracker-default-rtdb.firebaseio.com',
     storageBucket: 'acme-expense-tracker.firebasestorage.app',
-    databaseURL: "https://acme-expense-tracker-default-rtdb.firebaseio.com",
   );
+
+  static const FirebaseOptions macos = FirebaseOptions(
+    apiKey: 'AIzaSyAgn_VakvLjCX2cuWU8f8GS8fRxal1hOPA',
+    appId: '1:1030114114341:ios:8324453545706f2a15f8cc',
+    messagingSenderId: '1030114114341',
+    projectId: 'acme-expense-tracker',
+    databaseURL: 'https://acme-expense-tracker-default-rtdb.firebaseio.com',
+    storageBucket: 'acme-expense-tracker.firebasestorage.app',
+    iosBundleId: 'com.example.outstationExpense',
+  );
+
 }

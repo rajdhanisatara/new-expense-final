@@ -115,30 +115,30 @@ class ExpenseSummaryCard extends StatelessWidget {
                   height: 40,
                   color: Colors.white.withOpacity(0.2),
                 ),
-                Expanded(
-                  child: Column(
-                    children: [
-                      Text(
-                        expenseCount > 0
-                            ? '₹${(totalExpenses / expenseCount).toStringAsFixed(0)}'
-                            : '₹0',
-                        style: const TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Average',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Colors.white.withOpacity(0.8),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+                // Expanded(
+                //   child: Column(
+                //     children: [
+                //       Text(
+                //         expenseCount > 0
+                //             ? '₹${(totalExpenses / expenseCount).toStringAsFixed(0)}'
+                //             : '₹0',
+                //         style: const TextStyle(
+                //           fontSize: 20,
+                //           fontWeight: FontWeight.bold,
+                //           color: Colors.white,
+                //         ),
+                //       ),
+                //       const SizedBox(height: 4),
+                //       // Text(
+                //       //   'Average',
+                //       //   style: TextStyle(
+                //       //     fontSize: 12,
+                //       //     color: Colors.white.withOpacity(0.8),
+                //       //   ),
+                //       // ),
+                //     ],
+                //   ),
+                // ),
               ],
             ),
           ),

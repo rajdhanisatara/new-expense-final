@@ -1,7 +1,5 @@
-// This file is kept for backwards compatibility
-// The main screen functionality has been moved to screens/dashboard_screen.dart
-
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:firebase_database/firebase_database.dart';
@@ -54,14 +52,68 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
+  // ===================== IMAGE PICK FUNCTION =====================
   Future<void> _pickImage(ImageSource source) async {
     final pickedFile = await _picker.pickImage(source: source);
-    if (pickedFile != null) {
-      setState(() => _selectedImage = File(pickedFile.path));
+    if (pickedFile == null) return;
 
-      final result = await OcrService.extractData(pickedFile.path);
-      setState(() => expense = result);
+    final File selectedFile = File(pickedFile.path);
+
+    // ✅ Use the UPDATED validation method that supports both Marathi & English
+    final isValid = await OcrService.validateDocumentImage(selectedFile);
+
+    if (!isValid) {
+      if (!mounted) return;
+      await showDialog(
+        context: context,
+        builder:
+            (ctx) => AlertDialog(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              title: const Text(
+                "Invalid Image Detected ❌",
+                style: TextStyle(
+                  color: Colors.redAccent,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              content: const Text(
+                "Only bills, tickets, or invoices are allowed. "
+                "The selected image will not be processed.",
+                style: TextStyle(fontSize: 16),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text("OK"),
+                ),
+              ],
+            ),
+      );
+
+      setState(() {
+        _selectedImage = null;
+        expense = null;
+      });
+      return;
     }
+
+    setState(() => _selectedImage = selectedFile);
+
+    // ✅ Use unified OCR method that auto-detects language
+    final result = await OcrService.extractDataWithInsights(
+      pickedFile.path,
+      null,
+    );
+
+    setState(() {
+      expense = {
+        "category": result["category"] ?? "Other",
+        "amount": result["amount"] ?? "0",
+        "date": result["date"] ?? DateTime.now().toString().split(" ")[0],
+      };
+    });
   }
 
   Future<void> _saveToFirebase() async {
@@ -95,9 +147,7 @@ class _HomeScreenState extends State<HomeScreen> {
             children: [
               if (_selectedImage != null)
                 Image.file(_selectedImage!, height: 200),
-
               const SizedBox(height: 16),
-
               ElevatedButton.icon(
                 onPressed: () => _pickImage(ImageSource.camera),
                 icon: const Icon(Icons.camera),
@@ -109,9 +159,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 icon: const Icon(Icons.image),
                 label: const Text("Pick from Gallery"),
               ),
-
               const SizedBox(height: 24),
-
               if (expense != null)
                 Card(
                   elevation: 4,
@@ -132,19 +180,14 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                 ),
-
               const SizedBox(height: 24),
               const Divider(),
-
               const Text(
                 "Saved Expenses",
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
               ),
-
               const SizedBox(height: 12),
-
               if (expenseList.isEmpty) const Text("No expenses saved yet."),
-
               for (var exp in expenseList)
                 Card(
                   margin: const EdgeInsets.symmetric(vertical: 6),

@@ -1,5 +1,9 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
+import 'admin_navigation_screen.dart';
+import 'login_screen.dart';
 import 'main_navigation_screen.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -51,11 +55,19 @@ class _SplashScreenState extends State<SplashScreen>
 
     await Future.delayed(const Duration(milliseconds: 3000));
     if (mounted) {
+      final user = FirebaseAuth.instance.currentUser;
+      Widget destination;
+      if (user == null) {
+        destination = const LoginScreen();
+      } else if (AuthService().isAdmin) {
+        destination = const AdminNavigationScreen();
+      } else {
+        destination = const MainNavigationScreen();
+      }
       Navigator.of(context).pushReplacement(
         PageRouteBuilder(
           pageBuilder:
-              (context, animation, secondaryAnimation) =>
-                  const MainNavigationScreen(),
+              (context, animation, secondaryAnimation) => destination,
           transitionsBuilder: (context, animation, secondaryAnimation, child) {
             return FadeTransition(opacity: animation, child: child);
           },

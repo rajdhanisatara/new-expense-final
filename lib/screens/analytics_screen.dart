@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_database/firebase_database.dart';
 import '../theme/app_theme.dart';
@@ -10,7 +11,7 @@ class AnalyticsScreen extends StatefulWidget {
 }
 
 class _AnalyticsScreenState extends State<AnalyticsScreen> {
-  final DatabaseReference dbRef = FirebaseDatabase.instance.ref("expenses");
+  late final DatabaseReference dbRef;
   List<Map<String, dynamic>> expenseList = [];
   Map<String, double> categoryTotals = {};
   bool isLoading = true;
@@ -18,6 +19,8 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
   @override
   void initState() {
     super.initState();
+    final uid = FirebaseAuth.instance.currentUser!.uid;
+    dbRef = FirebaseDatabase.instance.ref('users/$uid/expenses');
     _loadExpenses();
   }
 
@@ -299,11 +302,11 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                           _getExpensesInPeriod(30).toString(),
                           Icons.calendar_month,
                         ),
-                        _buildStatItem(
-                          'Average',
-                          '₹${(totalExpenses / expenseList.length).toStringAsFixed(0)}',
-                          Icons.trending_up,
-                        ),
+                        // _buildStatItem(
+                        //   'Average',
+                        //   '₹${(totalExpenses / expenseList.length).toStringAsFixed(0)}',
+                        //   Icons.trending_up,
+                        // ),
                       ],
                     ),
                   ],

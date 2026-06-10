@@ -1,12 +1,13 @@
 import 'dart:io';
 import 'dart:typed_data';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:firebase_database/firebase_database.dart';
 import '../services/ocr_service.dart';
 import '../theme/app_theme.dart';
-import '../widgets/expense_card.dart';
+import '../widgets/enhanced_expense_card.dart';
 import '../widgets/custom_button.dart';
 import '../widgets/image_picker_bottom_sheet.dart';
 import '../widgets/expense_summary_card.dart';
@@ -21,9 +22,9 @@ class DashboardScreen extends StatefulWidget {
 class _DashboardScreenState extends State<DashboardScreen>
     with TickerProviderStateMixin {
   final ImagePicker _picker = ImagePicker();
-  final DatabaseReference dbRef = FirebaseDatabase.instance.ref("expenses");
+  late final DatabaseReference dbRef;
 
-  Map<String, String>? expense;
+  Map<String, dynamic>? expense;
   File? _selectedImage;
   Uint8List? _selectedImageBytes;
   List<Map<String, dynamic>> expenseList = [];
@@ -36,6 +37,8 @@ class _DashboardScreenState extends State<DashboardScreen>
   @override
   void initState() {
     super.initState();
+    final uid = FirebaseAuth.instance.currentUser!.uid;
+    dbRef = FirebaseDatabase.instance.ref('users/$uid/expenses');
     _animationController = AnimationController(
       duration: const Duration(milliseconds: 1000),
       vsync: this,
@@ -92,25 +95,88 @@ class _DashboardScreenState extends State<DashboardScreen>
 
     try {
       final pickedFile = await _picker.pickImage(source: source);
-      if (pickedFile != null) {
-        if (kIsWeb) {
-          // For web, read the image as bytes
-          final bytes = await pickedFile.readAsBytes();
+      if (pickedFile == null) return;
+
+      if (kIsWeb) {
+        // Web: Read bytes (optional: show preview only)
+        final bytes = await pickedFile.readAsBytes();
+        setState(() {
+          _selectedImageBytes = bytes;
+          _selectedImage = null;
+        });
+
+        // Optionally, skip OCR for web or prompt manual entry
+        _showWebManualEntryDialog();
+      } else {
+        // Mobile: Strict validation
+        final imageFile = File(pickedFile.path);
+
+        bool isValidDocument = await OcrService.validateDocumentImage(
+          imageFile,
+        );
+
+        if (!isValidDocument) {
+          // INVALID: stop immediately and revert
+          if (!mounted) return;
+          await showDialog(
+            context: context,
+            builder:
+                (ctx) => AlertDialog(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  title: const Text(
+                    "Invalid Image Detected ❌",
+                    style: TextStyle(
+                      color: Colors.redAccent,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  content: const Text(
+                    "Only bills, tickets, or invoices are allowed. "
+                    "The selected image will not be processed.",
+                    style: TextStyle(fontSize: 16),
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      child: const Text("OK"),
+                    ),
+                  ],
+                ),
+          );
+
+          // Revert UI
           setState(() {
-            _selectedImageBytes = bytes;
             _selectedImage = null;
-          });
-          // For web, we'll skip OCR for now and provide manual entry
-          _showWebManualEntryDialog();
-        } else {
-          // For mobile platforms
-          setState(() {
-            _selectedImage = File(pickedFile.path);
             _selectedImageBytes = null;
+            expense = null;
           });
-          final result = await OcrService.extractData(pickedFile.path);
-          setState(() => expense = result);
+
+          return; // STOP further processing
         }
+
+        // ✅ VALID: proceed with OCR
+        setState(() {
+          _selectedImage = imageFile;
+          _selectedImageBytes = null;
+        });
+
+        final result = await OcrService.extractDataWithInsights(
+          pickedFile.path,
+          null,
+        );
+
+        setState(() {
+          expense = {
+            "category": result["category"] ?? result["प्रकार"] ?? "Other",
+            "amount": result["amount"] ?? result["रक्कम"] ?? "0",
+            "date":
+                result["date"] ??
+                result["तारीख"] ??
+                DateTime.now().toString().split(" ")[0],
+          };
+        });
       }
     } catch (e) {
       _showErrorSnackBar('Failed to process image: $e');
@@ -125,12 +191,34 @@ class _DashboardScreenState extends State<DashboardScreen>
     setState(() => _isLoading = true);
 
     try {
-      await dbRef.push().set({
+      // Prepare enhanced data for Firebase
+      final dataToSave = {
         "category": expense!['category'],
         "amount": expense!['amount'],
         "date": expense!['date'],
         "timestamp": DateTime.now().toIso8601String(),
-      });
+        // Additional enhanced fields
+        if (expense!['business_name'] != null)
+          "business_name": expense!['business_name'],
+        if (expense!['business_type'] != null)
+          "business_type": expense!['business_type'],
+        if (expense!['location'] != null) "location": expense!['location'],
+        if (expense!['phone_number'] != null)
+          "phone_number": expense!['phone_number'],
+        if (expense!['payment_method'] != null)
+          "payment_method": expense!['payment_method'],
+        if (expense!['tax_amount'] != null)
+          "tax_amount": expense!['tax_amount'],
+        if (expense!['confidence_score'] != null)
+          "confidence_score": expense!['confidence_score'],
+        if (expense!['additional_services'] != null)
+          "additional_services": expense!['additional_services'],
+        if (expense!['items'] != null) "items": expense!['items'],
+        if (expense!['hotel_insights'] != null)
+          "hotel_insights": expense!['hotel_insights'],
+      };
+
+      await dbRef.push().set(dataToSave);
 
       _showSuccessSnackBar("Expense saved successfully! ✅");
 
@@ -259,6 +347,118 @@ class _DashboardScreenState extends State<DashboardScreen>
                   Navigator.pop(context);
                 },
                 child: const Text('Save'),
+              ),
+            ],
+          ),
+    );
+  }
+
+  void _showManualReviewDialog(Map<String, dynamic> ocrResult) {
+    final categoryController = TextEditingController(
+      text: ocrResult['category'] ?? '',
+    );
+    final amountController = TextEditingController(
+      text: ocrResult['amount'] ?? '',
+    );
+    final dateController = TextEditingController(text: ocrResult['date'] ?? '');
+    final businessController = TextEditingController(
+      text: ocrResult['business_name'] ?? '',
+    );
+
+    showDialog(
+      context: context,
+      builder:
+          (context) => AlertDialog(
+            title: Row(
+              children: [
+                const Icon(Icons.warning, color: Colors.orange),
+                const SizedBox(width: 8),
+                const Expanded(child: Text('Review OCR Results')),
+              ],
+            ),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'OCR confidence is low (${((double.tryParse(ocrResult['confidence_score']?.toString() ?? '0') ?? 0) * 100).toInt()}%). Please review and correct the details:',
+                    style: const TextStyle(fontSize: 14, color: Colors.grey),
+                  ),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: businessController,
+                    decoration: const InputDecoration(
+                      labelText: 'Business Name',
+                      hintText: 'e.g., Hotel Taj, McDonald\'s',
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: categoryController,
+                    decoration: const InputDecoration(
+                      labelText: 'Category',
+                      hintText: 'e.g., Food, Travel, Shopping, Stay',
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: amountController,
+                    decoration: const InputDecoration(
+                      labelText: 'Amount',
+                      hintText: 'e.g., 250',
+                    ),
+                    keyboardType: TextInputType.number,
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: dateController,
+                    decoration: const InputDecoration(
+                      labelText: 'Date',
+                      hintText: 'YYYY-MM-DD',
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Cancel'),
+              ),
+              TextButton(
+                onPressed: () {
+                  // Use original OCR result
+                  Navigator.pop(context);
+                },
+                child: const Text('Use Original'),
+              ),
+              ElevatedButton(
+                onPressed: () {
+                  setState(() {
+                    expense = {
+                      ...ocrResult,
+                      'category':
+                          categoryController.text.isNotEmpty
+                              ? categoryController.text
+                              : ocrResult['category'],
+                      'amount':
+                          amountController.text.isNotEmpty
+                              ? amountController.text
+                              : ocrResult['amount'],
+                      'date':
+                          dateController.text.isNotEmpty
+                              ? dateController.text
+                              : ocrResult['date'],
+                      'business_name':
+                          businessController.text.isNotEmpty
+                              ? businessController.text
+                              : ocrResult['business_name'],
+                      'confidence_score': '1.0', // Mark as manually reviewed
+                    };
+                  });
+                  Navigator.pop(context);
+                },
+                child: const Text('Save Corrections'),
               ),
             ],
           ),
@@ -523,7 +723,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                     else
                       ...expenseList
                           .map(
-                            (exp) => ExpenseCard(
+                            (exp) => EnhancedExpenseCard(
                               expense: exp,
                               onDelete: () => dbRef.child(exp["id"]).remove(),
                             ),

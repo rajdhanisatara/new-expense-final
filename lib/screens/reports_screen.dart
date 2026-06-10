@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:intl/intl.dart';
@@ -11,7 +12,7 @@ class ReportsScreen extends StatefulWidget {
 }
 
 class _ReportsScreenState extends State<ReportsScreen> {
-  final DatabaseReference dbRef = FirebaseDatabase.instance.ref("expenses");
+  late final DatabaseReference dbRef;
   List<Map<String, dynamic>> expenseList = [];
   bool isLoading = true;
   DateTimeRange? selectedDateRange;
@@ -19,6 +20,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
   @override
   void initState() {
     super.initState();
+    final uid = FirebaseAuth.instance.currentUser!.uid;
+    dbRef = FirebaseDatabase.instance.ref('users/$uid/expenses');
     _loadExpenses();
   }
 
@@ -60,11 +63,30 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
       try {
         final expenseDate = DateTime.parse(timestamp);
-        return expenseDate.isAfter(
-              selectedDateRange!.start.subtract(const Duration(days: 1)),
+
+        // Normalize dates to compare only the date part (without time)
+        final normalizedExpenseDate = DateTime(
+          expenseDate.year,
+          expenseDate.month,
+          expenseDate.day,
+        );
+        final normalizedStartDate = DateTime(
+          selectedDateRange!.start.year,
+          selectedDateRange!.start.month,
+          selectedDateRange!.start.day,
+        );
+        final normalizedEndDate = DateTime(
+          selectedDateRange!.end.year,
+          selectedDateRange!.end.month,
+          selectedDateRange!.end.day,
+        );
+
+        // Check if expense date is within the selected range (inclusive)
+        return normalizedExpenseDate.isAfter(
+              normalizedStartDate.subtract(const Duration(days: 1)),
             ) &&
-            expenseDate.isBefore(
-              selectedDateRange!.end.add(const Duration(days: 1)),
+            normalizedExpenseDate.isBefore(
+              normalizedEndDate.add(const Duration(days: 1)),
             );
       } catch (e) {
         return false;
@@ -258,16 +280,16 @@ class _ReportsScreenState extends State<ReportsScreen> {
             // Quick Stats
             Row(
               children: [
-                Expanded(
-                  child: _buildQuickStatCard(
-                    'Average',
-                    filteredExpenses.isNotEmpty
-                        ? '₹${(totalAmount / filteredExpenses.length).toStringAsFixed(0)}'
-                        : '₹0',
-                    Icons.trending_up,
-                    AppTheme.secondaryColor,
-                  ),
-                ),
+                // Expanded(
+                //   child: _buildQuickStatCard(
+                //     'Average',
+                //     filteredExpenses.isNotEmpty
+                //         ? '₹${(totalAmount / filteredExpenses.length).toStringAsFixed(0)}'
+                //         : '₹0',
+                //     Icons.trending_up,
+                //     AppTheme.secondaryColor,
+                //   ),
+                // ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: _buildQuickStatCard(
